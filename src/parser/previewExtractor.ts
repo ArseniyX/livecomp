@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Project, Node } from 'ts-morph';
+import { Project, Node, SyntaxKind } from 'ts-morph';
 
 export interface PreviewState {
 	name: string;
@@ -137,13 +137,22 @@ function parsePreviewExport(
 	}
 
 	const initializer = decl.getInitializer();
-	if (!initializer || !Node.isObjectLiteralExpression(initializer)) {
+	if (!initializer) {
+		return null;
+	}
+
+	// Find the object literal - handles direct assignment, `satisfies`, `as const`, `as Type`, etc.
+	const objectLiteral = Node.isObjectLiteralExpression(initializer)
+		? initializer
+		: initializer.getFirstDescendantByKind(SyntaxKind.ObjectLiteralExpression);
+
+	if (!objectLiteral || !Node.isObjectLiteralExpression(objectLiteral)) {
 		return null;
 	}
 
 	const states: PreviewState[] = [];
 
-	for (const prop of initializer.getProperties()) {
+	for (const prop of objectLiteral.getProperties()) {
 		if (Node.isPropertyAssignment(prop)) {
 			const name = prop.getName();
 			const value = prop.getInitializer();
